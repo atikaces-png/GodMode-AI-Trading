@@ -1,0 +1,300 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated trader profile, risk parameters, scanner preferences, and notification settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "paperTradingMode": { "type": "boolean" },
+        "darkTheme": { "type": "boolean" },
+        "accountEquity": { "type": "number" },
+        "riskPerTradePct": { "type": "number" },
+        "maxDailyLossPct": { "type": "number" },
+        "maxOpenPositions": { "type": "integer" },
+        "maxCorrelatedExposurePct": { "type": "number" },
+        "scannerEnabled": { "type": "boolean" },
+        "scanIntervalMinutes": { "type": "integer" },
+        "notifyNewSignal": { "type": "boolean" },
+        "notifyTpSl": { "type": "boolean" },
+        "notifyScannerError": { "type": "boolean" },
+        "notifyVolatilityAlert": { "type": "boolean" },
+        "atrExpansionThreshold": { "type": "number" },
+        "bbExpansionThreshold": { "type": "number" },
+        "minSignalConfidenceForPush": { "type": "integer" },
+        "minSignalConfidenceForAudio": { "type": "integer" },
+        "minSignalRrForAlert": { "type": "number" },
+        "audioSignalAlertEnabled": { "type": "boolean" },
+        "audioVolatilityAlertEnabled": { "type": "boolean" },
+        "audioAlertTone": { "type": "string", "enum": ["SONAR_PING", "CHIME_PULSE", "TERMINAL_BELL", "URGENT_ALERT"] },
+        "audioAlertVolumePct": { "type": "integer" },
+        "alertForexEnabled": { "type": "boolean" },
+        "alertCryptoEnabled": { "type": "boolean" },
+        "alertStocksEnabled": { "type": "boolean" },
+        "emailDigestEnabled": { "type": "boolean" },
+        "telegramWebhook": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "paperTradingMode", "accountEquity", "riskPerTradePct", "scannerEnabled", "createdAt", "updatedAt"]
+    },
+    "InstrumentConfig": {
+      "title": "InstrumentConfig",
+      "description": "Configurable market instrument for Forex, Crypto, or Stocks.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string", "enum": ["FOREX", "CRYPTO", "STOCK"] },
+        "exchange": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "inWatchlist": { "type": "boolean" },
+        "pipSize": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "symbol", "name", "category", "exchange", "enabled", "inWatchlist", "pipSize", "createdAt", "updatedAt"]
+    },
+    "TradingSignal": {
+      "title": "TradingSignal",
+      "description": "Generated BUY/SELL trading signal with immutable setup parameters and automatic outcome tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "signalCode": { "type": "string" },
+        "symbol": { "type": "string" },
+        "assetName": { "type": "string" },
+        "category": { "type": "string", "enum": ["FOREX", "CRYPTO", "STOCK"] },
+        "direction": { "type": "string", "enum": ["BUY", "SELL"] },
+        "timeframe": { "type": "string" },
+        "entryPrice": { "type": "number" },
+        "entryZoneLow": { "type": "number" },
+        "entryZoneHigh": { "type": "number" },
+        "stopLoss": { "type": "number" },
+        "takeProfit1": { "type": "number" },
+        "takeProfit2": { "type": "number" },
+        "takeProfit3": { "type": "number" },
+        "riskRewardRatio": { "type": "number" },
+        "confidenceScore": { "type": "integer" },
+        "technicalScore": { "type": "integer" },
+        "qualityTier": { "type": "string" },
+        "trendDirection": { "type": "string" },
+        "marketCondition": { "type": "string" },
+        "supportingIndicators": { "type": "array" },
+        "strategiesAgreed": { "type": "array" },
+        "strategiesConflicted": { "type": "array" },
+        "explanation": { "type": "string" },
+        "aiInterpretation": { "type": "string" },
+        "unfinishedCandle": { "type": "boolean" },
+        "dataProvider": { "type": "string" },
+        "demoData": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["OPEN", "TP1_HIT", "TP2_HIT", "TP3_HIT", "STOP_LOSS_HIT", "EXPIRED", "CANCELLED"] },
+        "exitPrice": { "type": "number" },
+        "realizedPnlPct": { "type": "number" },
+        "achievedRiskReward": { "type": "number" },
+        "mfePct": { "type": "number" },
+        "maePct": { "type": "number" },
+        "timeToTargetMinutes": { "type": "integer" },
+        "timeToStopMinutes": { "type": "integer" },
+        "validityMinutes": { "type": "integer" },
+        "generatedAtMillis": { "type": "integer" },
+        "resolvedAtMillis": { "type": "integer" },
+        "auditTrail": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "signalCode", "symbol", "assetName", "category", "direction", "timeframe",
+        "entryPrice", "entryZoneLow", "entryZoneHigh", "stopLoss", "takeProfit1", "takeProfit2", "takeProfit3",
+        "riskRewardRatio", "confidenceScore", "technicalScore", "qualityTier", "trendDirection",
+        "marketCondition", "supportingIndicators", "strategiesAgreed", "strategiesConflicted",
+        "explanation", "aiInterpretation", "unfinishedCandle", "dataProvider", "demoData",
+        "status", "realizedPnlPct", "achievedRiskReward", "mfePct", "maePct",
+        "validityMinutes", "generatedAtMillis", "auditTrail", "createdAt", "updatedAt"
+      ]
+    },
+    "BacktestRun": {
+      "title": "BacktestRun",
+      "description": "Historical and walk-forward backtest report.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "category": { "type": "string" },
+        "timeframe": { "type": "string" },
+        "strategyName": { "type": "string" },
+        "inSampleSplitPct": { "type": "integer" },
+        "feeBps": { "type": "number" },
+        "slippageBps": { "type": "number" },
+        "totalTrades": { "type": "integer" },
+        "winRatePct": { "type": "number" },
+        "profitFactor": { "type": "number" },
+        "maxDrawdownPct": { "type": "number" },
+        "expectancyR": { "type": "number" },
+        "finalEquity": { "type": "number" },
+        "demoData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "symbol", "category", "timeframe", "strategyName", "inSampleSplitPct", "feeBps", "slippageBps", "totalTrades", "winRatePct", "profitFactor", "maxDrawdownPct", "expectancyR", "finalEquity", "demoData", "createdAt", "updatedAt"]
+    },
+    "ScanLog": {
+      "title": "ScanLog",
+      "description": "Execution log for scheduled 30-minute and manual market scans.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "scanType": { "type": "string", "enum": ["SCHEDULED", "MANUAL"] },
+        "status": { "type": "string", "enum": ["SUCCESS", "PARTIAL", "FAILED"] },
+        "instrumentsScanned": { "type": "integer" },
+        "signalsGenerated": { "type": "integer" },
+        "outcomesUpdated": { "type": "integer" },
+        "providerSummary": { "type": "string" },
+        "errorMessage": { "type": "string" },
+        "durationMs": { "type": "integer" },
+        "executedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "scanType", "status", "instrumentsScanned", "signalsGenerated", "outcomesUpdated", "providerSummary", "durationMs", "executedAtMillis", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app trading signal, outcome, and scanner notifications.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["NEW_SIGNAL", "TP1", "TP2", "TP3", "STOP_LOSS", "EXPIRED", "DAILY_REPORT", "SCANNER_ERROR", "VOLATILITY_ALERT", "CUSTOM_RULE_ALERT"] },
+        "symbol": { "type": "string" },
+        "signalId": { "type": "string" },
+        "readFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "type", "readFlag", "createdAt", "updatedAt"]
+    },
+    "ProviderSetting": {
+      "title": "ProviderSetting",
+      "description": "Market data provider connection status and configuration metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "providerCode": { "type": "string" },
+        "displayName": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "hasApiKey": { "type": "boolean" },
+        "lastLatencyMs": { "type": "integer" },
+        "lastStatus": { "type": "string" },
+        "rateLimitNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "providerCode", "displayName", "enabled", "hasApiKey", "lastLatencyMs", "lastStatus", "rateLimitNote", "createdAt", "updatedAt"]
+    },
+    "CustomScannerRule": {
+      "title": "CustomScannerRule",
+      "description": "User-authored multi-indicator scanner alert rule combining RSI, MACD, and Bollinger Bands.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "logicOperator": { "type": "string", "enum": ["ALL_AND", "ANY_OR"] },
+        "marketScope": { "type": "string", "enum": ["ALL", "FOREX", "CRYPTO", "STOCK"] },
+        "timeframe": { "type": "string" },
+        "blocks": { "type": "array" },
+        "pushAlert": { "type": "boolean" },
+        "audioAlert": { "type": "boolean" },
+        "triggerCount": { "type": "integer" },
+        "lastTriggeredAtMillis": { "type": "integer" },
+        "lastTriggeredSymbol": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "enabled", "logicOperator", "marketScope", "timeframe", "blocks", "pushAlert", "audioAlert", "triggerCount", "createdAt", "updatedAt"]
+    },
+    "TradeJournalEntry": {
+      "title": "TradeJournalEntry",
+      "description": "Automated and manual AI trade journal entry with execution screenshot, psychological tags, and post-trade AI critique.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "signalId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "category": { "type": "string", "enum": ["FOREX", "CRYPTO", "STOCK"] },
+        "direction": { "type": "string", "enum": ["BUY", "SELL"] },
+        "timeframe": { "type": "string" },
+        "entryPrice": { "type": "number" },
+        "exitPrice": { "type": "number" },
+        "stopLoss": { "type": "number" },
+        "takeProfit": { "type": "number" },
+        "outcome": { "type": "string", "enum": ["OPEN", "WIN", "LOSS", "BREAKEVEN"] },
+        "realizedPnlPct": { "type": "number" },
+        "achievedR": { "type": "number" },
+        "mfePct": { "type": "number" },
+        "maePct": { "type": "number" },
+        "disciplineScore": { "type": "integer" },
+        "emotionState": { "type": "string", "enum": ["CALM", "CONFIDENT", "DISCIPLINED", "FOMO", "REVENGE", "ANXIOUS", "GREEDY", "HESITANT"] },
+        "psychologyTags": { "type": "array" },
+        "notes": { "type": "string" },
+        "screenshotBase64": { "type": "string" },
+        "screenshotSource": { "type": "string", "enum": ["NONE", "AUTO_CHART", "PHOTO_PICKER"] },
+        "aiPostTradeCritique": { "type": "string" },
+        "aiSetupGrade": { "type": "string", "enum": ["PENDING", "A+", "A", "B", "C", "D"] },
+        "autoCaptured": { "type": "boolean" },
+        "executedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "symbol", "category", "direction", "timeframe",
+        "entryPrice", "stopLoss", "takeProfit", "outcome", "realizedPnlPct",
+        "achievedR", "mfePct", "maePct", "disciplineScore", "emotionState",
+        "psychologyTags", "notes", "screenshotSource", "aiPostTradeCritique",
+        "aiSetupGrade", "autoCaptured", "executedAtMillis", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile, risk controls, scanner schedule preferences, and notification settings."
+    },
+    "/users/{userId}/instruments/{instrumentId}": {
+      "schema": { "$ref": "#/entities/InstrumentConfig" },
+      "description": "User-configured market instruments and watchlists."
+    },
+    "/users/{userId}/signals/{signalId}": {
+      "schema": { "$ref": "#/entities/TradingSignal" },
+      "description": "Generated signals with immutable entry/SL/TP setup and automatic outcome resolution."
+    },
+    "/users/{userId}/backtests/{backtestId}": {
+      "schema": { "$ref": "#/entities/BacktestRun" },
+      "description": "Historical and out-of-sample backtest results."
+    },
+    "/users/{userId}/scan_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ScanLog" },
+      "description": "30-minute market scan execution audit logs."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User alert feed for signals, TP/SL hits, and scanner health."
+    },
+    "/users/{userId}/providers/{providerId}": {
+      "schema": { "$ref": "#/entities/ProviderSetting" },
+      "description": "Provider status metadata (API secrets remain local)."
+    },
+    "/users/{userId}/scanner_rules/{ruleId}": {
+      "schema": { "$ref": "#/entities/CustomScannerRule" },
+      "description": "Custom multi-indicator scanner rules created in the drag-and-drop builder."
+    },
+    "/users/{userId}/trade_journal/{entryId}": {
+      "schema": { "$ref": "#/entities/TradeJournalEntry" },
+      "description": "Automated AI trade journal entries recording execution screenshots, psychology tags, and post-trade performance analytics."
+    }
+  }
+}

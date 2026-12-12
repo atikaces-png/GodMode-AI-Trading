@@ -1,0 +1,527 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // 1. User Profile & Settings
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             data.paperTradingMode is bool &&
+             (!('darkTheme' in data) || data.darkTheme is bool) &&
+             data.accountEquity is number && data.accountEquity >= 100 && data.accountEquity <= 100000000 &&
+             data.riskPerTradePct is number && data.riskPerTradePct >= 0.1 && data.riskPerTradePct <= 10.0 &&
+             (!('maxDailyLossPct' in data) || (data.maxDailyLossPct is number && data.maxDailyLossPct >= 0.5 && data.maxDailyLossPct <= 25.0)) &&
+             (!('maxOpenPositions' in data) || (data.maxOpenPositions is int && data.maxOpenPositions >= 1 && data.maxOpenPositions <= 50)) &&
+             (!('maxCorrelatedExposurePct' in data) || (data.maxCorrelatedExposurePct is number && data.maxCorrelatedExposurePct >= 1.0 && data.maxCorrelatedExposurePct <= 100.0)) &&
+             data.scannerEnabled is bool &&
+             (!('scanIntervalMinutes' in data) || (data.scanIntervalMinutes is int && data.scanIntervalMinutes >= 5 && data.scanIntervalMinutes <= 1440)) &&
+             (!('notifyNewSignal' in data) || data.notifyNewSignal is bool) &&
+             (!('notifyTpSl' in data) || data.notifyTpSl is bool) &&
+             (!('notifyScannerError' in data) || data.notifyScannerError is bool) &&
+             (!('notifyVolatilityAlert' in data) || data.notifyVolatilityAlert is bool) &&
+             (!('atrExpansionThreshold' in data) || (data.atrExpansionThreshold is number && data.atrExpansionThreshold >= 1.1 && data.atrExpansionThreshold <= 5.0)) &&
+             (!('bbExpansionThreshold' in data) || (data.bbExpansionThreshold is number && data.bbExpansionThreshold >= 1.1 && data.bbExpansionThreshold <= 5.0)) &&
+             (!('minSignalConfidenceForPush' in data) || (data.minSignalConfidenceForPush is int && data.minSignalConfidenceForPush >= 50 && data.minSignalConfidenceForPush <= 98)) &&
+             (!('minSignalConfidenceForAudio' in data) || (data.minSignalConfidenceForAudio is int && data.minSignalConfidenceForAudio >= 50 && data.minSignalConfidenceForAudio <= 98)) &&
+             (!('minSignalRrForAlert' in data) || (data.minSignalRrForAlert is number && data.minSignalRrForAlert >= 1.0 && data.minSignalRrForAlert <= 5.0)) &&
+             (!('audioSignalAlertEnabled' in data) || data.audioSignalAlertEnabled is bool) &&
+             (!('audioVolatilityAlertEnabled' in data) || data.audioVolatilityAlertEnabled is bool) &&
+             (!('audioAlertTone' in data) || data.audioAlertTone in ['SONAR_PING', 'CHIME_PULSE', 'TERMINAL_BELL', 'URGENT_ALERT']) &&
+             (!('audioAlertVolumePct' in data) || (data.audioAlertVolumePct is int && data.audioAlertVolumePct >= 10 && data.audioAlertVolumePct <= 100)) &&
+             (!('alertForexEnabled' in data) || data.alertForexEnabled is bool) &&
+             (!('alertCryptoEnabled' in data) || data.alertCryptoEnabled is bool) &&
+             (!('alertStocksEnabled' in data) || data.alertStocksEnabled is bool) &&
+             (!('emailDigestEnabled' in data) || data.emailDigestEnabled is bool) &&
+             (!('telegramWebhook' in data) || (data.telegramWebhook is string && data.telegramWebhook.size() <= 300)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'paperTradingMode', 'accountEquity', 'riskPerTradePct', 'scannerEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'paperTradingMode', 'darkTheme',
+                         'accountEquity', 'riskPerTradePct', 'maxDailyLossPct', 'maxOpenPositions',
+                         'maxCorrelatedExposurePct', 'scannerEnabled', 'scanIntervalMinutes',
+                         'notifyNewSignal', 'notifyTpSl', 'notifyScannerError', 'notifyVolatilityAlert',
+                         'atrExpansionThreshold', 'bbExpansionThreshold',
+                         'minSignalConfidenceForPush', 'minSignalConfidenceForAudio', 'minSignalRrForAlert',
+                         'audioSignalAlertEnabled', 'audioVolatilityAlertEnabled',
+                         'audioAlertTone', 'audioAlertVolumePct',
+                         'alertForexEnabled', 'alertCryptoEnabled', 'alertStocksEnabled',
+                         'emailDigestEnabled', 'telegramWebhook', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'paperTradingMode', 'darkTheme',
+                         'accountEquity', 'riskPerTradePct', 'maxDailyLossPct', 'maxOpenPositions',
+                         'maxCorrelatedExposurePct', 'scannerEnabled', 'scanIntervalMinutes',
+                         'notifyNewSignal', 'notifyTpSl', 'notifyScannerError', 'notifyVolatilityAlert',
+                         'atrExpansionThreshold', 'bbExpansionThreshold',
+                         'minSignalConfidenceForPush', 'minSignalConfidenceForAudio', 'minSignalRrForAlert',
+                         'audioSignalAlertEnabled', 'audioVolatilityAlertEnabled',
+                         'audioAlertTone', 'audioAlertVolumePct',
+                         'alertForexEnabled', 'alertCryptoEnabled', 'alertStocksEnabled',
+                         'emailDigestEnabled', 'telegramWebhook', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+
+      // 2. Instruments & Watchlists
+      match /instruments/{instrumentId} {
+        allow get: if isOwner(userId) && isValidId(instrumentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(instrumentId) &&
+                         incoming().keys().hasAll(['userId', 'symbol', 'name', 'category', 'exchange', 'enabled', 'inWatchlist', 'pipSize', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'symbol', 'name', 'category', 'exchange', 'enabled', 'inWatchlist', 'pipSize', 'createdAt', 'updatedAt']) &&
+                         isValidInstrument(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(instrumentId) &&
+                         isValidInstrument(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().symbol == existing().symbol &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'inWatchlist', 'name', 'exchange', 'pipSize', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(instrumentId);
+      }
+
+      // 3. Generated Signals & Outcome Tracking (with Terminal State Locking)
+      match /signals/{signalId} {
+        allow get: if isOwner(userId) && isValidId(signalId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(signalId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'signalCode', 'symbol', 'assetName', 'category', 'direction', 'timeframe',
+                           'entryPrice', 'entryZoneLow', 'entryZoneHigh', 'stopLoss', 'takeProfit1', 'takeProfit2', 'takeProfit3',
+                           'riskRewardRatio', 'confidenceScore', 'technicalScore', 'qualityTier', 'trendDirection',
+                           'marketCondition', 'supportingIndicators', 'strategiesAgreed', 'strategiesConflicted',
+                           'explanation', 'aiInterpretation', 'unfinishedCandle', 'dataProvider', 'demoData',
+                           'status', 'realizedPnlPct', 'achievedRiskReward', 'mfePct', 'maePct',
+                           'validityMinutes', 'generatedAtMillis', 'auditTrail', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'signalCode', 'symbol', 'assetName', 'category', 'direction', 'timeframe',
+                           'entryPrice', 'entryZoneLow', 'entryZoneHigh', 'stopLoss', 'takeProfit1', 'takeProfit2', 'takeProfit3',
+                           'riskRewardRatio', 'confidenceScore', 'technicalScore', 'qualityTier', 'trendDirection',
+                           'marketCondition', 'supportingIndicators', 'strategiesAgreed', 'strategiesConflicted',
+                           'explanation', 'aiInterpretation', 'unfinishedCandle', 'dataProvider', 'demoData',
+                           'status', 'exitPrice', 'realizedPnlPct', 'achievedRiskReward', 'mfePct', 'maePct',
+                           'timeToTargetMinutes', 'timeToStopMinutes', 'validityMinutes', 'generatedAtMillis',
+                           'resolvedAtMillis', 'auditTrail', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTradingSignal(incoming(), userId);
+
+        // Terminal State Locking: final outcomes (TP3_HIT, STOP_LOSS_HIT, EXPIRED, CANCELLED) cannot be altered.
+        // Setup geometry (entry, SL, TP1-3, direction, scores, symbol) is strictly immutable on all updates.
+        allow update: if isOwner(userId) &&
+                         isValidId(signalId) &&
+                         isValidTradingSignal(incoming(), userId) &&
+                         !(existing().status in ['TP3_HIT', 'STOP_LOSS_HIT', 'EXPIRED', 'CANCELLED']) &&
+                         incoming().userId == existing().userId &&
+                         incoming().signalCode == existing().signalCode &&
+                         incoming().symbol == existing().symbol &&
+                         incoming().direction == existing().direction &&
+                         incoming().entryPrice == existing().entryPrice &&
+                         incoming().stopLoss == existing().stopLoss &&
+                         incoming().takeProfit1 == existing().takeProfit1 &&
+                         incoming().takeProfit2 == existing().takeProfit2 &&
+                         incoming().takeProfit3 == existing().takeProfit3 &&
+                         incoming().confidenceScore == existing().confidenceScore &&
+                         incoming().technicalScore == existing().technicalScore &&
+                         incoming().generatedAtMillis == existing().generatedAtMillis &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'exitPrice', 'realizedPnlPct', 'achievedRiskReward',
+                           'mfePct', 'maePct', 'timeToTargetMinutes', 'timeToStopMinutes',
+                           'resolvedAtMillis', 'auditTrail', 'aiInterpretation', 'updatedAt'
+                         ]);
+
+        // Historical signal records are immutable; disallow arbitrary client deletion
+        allow delete: if false;
+      }
+
+      // 4. Backtests
+      match /backtests/{backtestId} {
+        allow get: if isOwner(userId) && isValidId(backtestId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(backtestId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'symbol', 'category', 'timeframe', 'strategyName',
+                           'inSampleSplitPct', 'feeBps', 'slippageBps', 'totalTrades',
+                           'winRatePct', 'profitFactor', 'maxDrawdownPct', 'expectancyR',
+                           'finalEquity', 'demoData', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'symbol', 'category', 'timeframe', 'strategyName',
+                           'inSampleSplitPct', 'feeBps', 'slippageBps', 'totalTrades',
+                           'winRatePct', 'profitFactor', 'maxDrawdownPct', 'expectancyR',
+                           'finalEquity', 'demoData', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBacktestRun(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(backtestId);
+      }
+
+      // 5. Scan Execution Logs (Append-only audit trail)
+      match /scan_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'scanType', 'status', 'instrumentsScanned',
+                           'signalsGenerated', 'outcomesUpdated', 'providerSummary',
+                           'durationMs', 'executedAtMillis', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'scanType', 'status', 'instrumentsScanned',
+                           'signalsGenerated', 'outcomesUpdated', 'providerSummary',
+                           'errorMessage', 'durationMs', 'executedAtMillis', 'createdAt'
+                         ]) &&
+                         isValidScanLog(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // 6. Notifications
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'message', 'type', 'readFlag', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'message', 'type', 'symbol', 'signalId', 'readFlag', 'createdAt', 'updatedAt']) &&
+                         isValidNotification(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         isValidNotification(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+
+      // 7. Provider Settings
+      match /providers/{providerId} {
+        allow get: if isOwner(userId) && isValidId(providerId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(providerId) &&
+                         incoming().keys().hasAll(['userId', 'providerCode', 'displayName', 'enabled', 'hasApiKey', 'lastLatencyMs', 'lastStatus', 'rateLimitNote', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'providerCode', 'displayName', 'enabled', 'hasApiKey', 'lastLatencyMs', 'lastStatus', 'rateLimitNote', 'createdAt', 'updatedAt']) &&
+                         isValidProviderSetting(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(providerId) &&
+                         isValidProviderSetting(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().providerCode == existing().providerCode &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'hasApiKey', 'lastLatencyMs', 'lastStatus', 'rateLimitNote', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // 8. Custom Indicator Scanner Rules
+      match /scanner_rules/{ruleId} {
+        allow get: if isOwner(userId) && isValidId(ruleId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(ruleId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'enabled', 'logicOperator', 'marketScope',
+                           'timeframe', 'blocks', 'pushAlert', 'audioAlert', 'triggerCount',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'enabled', 'logicOperator', 'marketScope',
+                           'timeframe', 'blocks', 'pushAlert', 'audioAlert', 'triggerCount',
+                           'lastTriggeredAtMillis', 'lastTriggeredSymbol', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCustomRule(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(ruleId) &&
+                         isValidCustomRule(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'enabled', 'logicOperator', 'marketScope',
+                           'timeframe', 'blocks', 'pushAlert', 'audioAlert',
+                           'triggerCount', 'lastTriggeredAtMillis', 'lastTriggeredSymbol', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(ruleId);
+      }
+
+      // 9. Automated AI Trade Journal
+      match /trade_journal/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'symbol', 'category', 'direction', 'timeframe',
+                           'entryPrice', 'stopLoss', 'takeProfit', 'outcome', 'realizedPnlPct',
+                           'achievedR', 'mfePct', 'maePct', 'disciplineScore', 'emotionState',
+                           'psychologyTags', 'notes', 'screenshotSource', 'aiPostTradeCritique',
+                           'aiSetupGrade', 'autoCaptured', 'executedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'signalId', 'symbol', 'category', 'direction', 'timeframe',
+                           'entryPrice', 'exitPrice', 'stopLoss', 'takeProfit', 'outcome', 'realizedPnlPct',
+                           'achievedR', 'mfePct', 'maePct', 'disciplineScore', 'emotionState',
+                           'psychologyTags', 'notes', 'screenshotBase64', 'screenshotSource',
+                           'aiPostTradeCritique', 'aiSetupGrade', 'autoCaptured', 'executedAtMillis',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTradeJournal(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidTradeJournal(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().symbol == existing().symbol &&
+                         incoming().direction == existing().direction &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'exitPrice', 'stopLoss', 'takeProfit', 'outcome', 'realizedPnlPct',
+                           'achievedR', 'mfePct', 'maePct', 'disciplineScore', 'emotionState',
+                           'psychologyTags', 'notes', 'screenshotBase64', 'screenshotSource',
+                           'aiPostTradeCritique', 'aiSetupGrade', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+    }
+
+    function isValidInstrument(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 24 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.category in ['FOREX', 'CRYPTO', 'STOCK'] &&
+             data.exchange is string && data.exchange.size() >= 1 && data.exchange.size() <= 40 &&
+             data.enabled is bool &&
+             data.inWatchlist is bool &&
+             data.pipSize is number && data.pipSize > 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTradingSignal(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.signalCode is string && data.signalCode.size() >= 4 && data.signalCode.size() <= 64 &&
+             data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 24 &&
+             data.assetName is string && data.assetName.size() >= 1 && data.assetName.size() <= 80 &&
+             data.category in ['FOREX', 'CRYPTO', 'STOCK'] &&
+             data.direction in ['BUY', 'SELL'] &&
+             data.timeframe is string && data.timeframe.size() >= 2 && data.timeframe.size() <= 16 &&
+             data.entryPrice is number && data.entryPrice > 0 &&
+             data.entryZoneLow is number && data.entryZoneLow > 0 &&
+             data.entryZoneHigh is number && data.entryZoneHigh > 0 &&
+             data.stopLoss is number && data.stopLoss > 0 &&
+             data.takeProfit1 is number && data.takeProfit1 > 0 &&
+             data.takeProfit2 is number && data.takeProfit2 > 0 &&
+             data.takeProfit3 is number && data.takeProfit3 > 0 &&
+             data.riskRewardRatio is number && data.riskRewardRatio >= 0 &&
+             data.confidenceScore is int && data.confidenceScore >= 0 && data.confidenceScore <= 100 &&
+             data.technicalScore is int && data.technicalScore >= 0 && data.technicalScore <= 100 &&
+             data.qualityTier is string && data.qualityTier.size() >= 2 && data.qualityTier.size() <= 40 &&
+             data.trendDirection is string && data.trendDirection.size() >= 2 && data.trendDirection.size() <= 30 &&
+             data.marketCondition is string && data.marketCondition.size() >= 2 && data.marketCondition.size() <= 60 &&
+             data.supportingIndicators is list && data.supportingIndicators.size() <= 20 &&
+             (data.supportingIndicators.size() == 0 || data.supportingIndicators[0] is string) &&
+             data.strategiesAgreed is list && data.strategiesAgreed.size() <= 12 &&
+             (data.strategiesAgreed.size() == 0 || data.strategiesAgreed[0] is string) &&
+             data.strategiesConflicted is list && data.strategiesConflicted.size() <= 12 &&
+             (data.strategiesConflicted.size() == 0 || data.strategiesConflicted[0] is string) &&
+             data.explanation is string && data.explanation.size() >= 1 && data.explanation.size() <= 1000 &&
+             data.aiInterpretation is string && data.aiInterpretation.size() <= 2000 &&
+             data.unfinishedCandle is bool &&
+             data.dataProvider is string && data.dataProvider.size() >= 1 && data.dataProvider.size() <= 80 &&
+             data.demoData is bool &&
+             data.status in ['OPEN', 'TP1_HIT', 'TP2_HIT', 'TP3_HIT', 'STOP_LOSS_HIT', 'EXPIRED', 'CANCELLED'] &&
+             (!('exitPrice' in data) || (data.exitPrice is number && data.exitPrice > 0)) &&
+             data.realizedPnlPct is number &&
+             data.achievedRiskReward is number &&
+             data.mfePct is number &&
+             data.maePct is number &&
+             (!('timeToTargetMinutes' in data) || (data.timeToTargetMinutes is int && data.timeToTargetMinutes >= 0)) &&
+             (!('timeToStopMinutes' in data) || (data.timeToStopMinutes is int && data.timeToStopMinutes >= 0)) &&
+             data.validityMinutes is int && data.validityMinutes > 0 && data.validityMinutes <= 43200 &&
+             data.generatedAtMillis is int && data.generatedAtMillis > 0 &&
+             (!('resolvedAtMillis' in data) || (data.resolvedAtMillis is int && data.resolvedAtMillis > 0)) &&
+             data.auditTrail is list && data.auditTrail.size() <= 30 &&
+             (data.auditTrail.size() == 0 || data.auditTrail[0] is string) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBacktestRun(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 24 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 20 &&
+             data.timeframe is string && data.timeframe.size() >= 2 && data.timeframe.size() <= 16 &&
+             data.strategyName is string && data.strategyName.size() >= 2 && data.strategyName.size() <= 80 &&
+             data.inSampleSplitPct is int && data.inSampleSplitPct >= 30 && data.inSampleSplitPct <= 90 &&
+             data.feeBps is number && data.feeBps >= 0 && data.feeBps <= 500 &&
+             data.slippageBps is number && data.slippageBps >= 0 && data.slippageBps <= 500 &&
+             data.totalTrades is int && data.totalTrades >= 0 &&
+             data.winRatePct is number && data.winRatePct >= 0 && data.winRatePct <= 100 &&
+             data.profitFactor is number && data.profitFactor >= 0 &&
+             data.maxDrawdownPct is number && data.maxDrawdownPct >= 0 && data.maxDrawdownPct <= 100 &&
+             data.expectancyR is number &&
+             data.finalEquity is number && data.finalEquity >= 0 &&
+             data.demoData is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidScanLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.scanType in ['SCHEDULED', 'MANUAL'] &&
+             data.status in ['SUCCESS', 'PARTIAL', 'FAILED'] &&
+             data.instrumentsScanned is int && data.instrumentsScanned >= 0 &&
+             data.signalsGenerated is int && data.signalsGenerated >= 0 &&
+             data.outcomesUpdated is int && data.outcomesUpdated >= 0 &&
+             data.providerSummary is string && data.providerSummary.size() <= 300 &&
+             (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 500)) &&
+             data.durationMs is int && data.durationMs >= 0 &&
+             data.executedAtMillis is int && data.executedAtMillis > 0 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.type in ['NEW_SIGNAL', 'TP1', 'TP2', 'TP3', 'STOP_LOSS', 'EXPIRED', 'DAILY_REPORT', 'SCANNER_ERROR', 'VOLATILITY_ALERT', 'CUSTOM_RULE_ALERT'] &&
+             (!('symbol' in data) || (data.symbol is string && data.symbol.size() <= 24)) &&
+             (!('signalId' in data) || (data.signalId is string && data.signalId.size() <= 128)) &&
+             data.readFlag is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProviderSetting(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.providerCode is string && data.providerCode.size() >= 2 && data.providerCode.size() <= 40 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+             data.enabled is bool &&
+             data.hasApiKey is bool &&
+             data.lastLatencyMs is int && data.lastLatencyMs >= 0 &&
+             data.lastStatus is string && data.lastStatus.size() <= 120 &&
+             data.rateLimitNote is string && data.rateLimitNote.size() <= 200 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomRule(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.enabled is bool &&
+             data.logicOperator in ['ALL_AND', 'ANY_OR'] &&
+             data.marketScope in ['ALL', 'FOREX', 'CRYPTO', 'STOCK'] &&
+             data.timeframe is string && data.timeframe.size() >= 2 && data.timeframe.size() <= 16 &&
+             data.blocks is list && data.blocks.size() >= 1 && data.blocks.size() <= 8 &&
+             data.blocks[0] is string &&
+             data.pushAlert is bool &&
+             data.audioAlert is bool &&
+             data.triggerCount is int && data.triggerCount >= 0 &&
+             (!('lastTriggeredAtMillis' in data) || (data.lastTriggeredAtMillis is int && data.lastTriggeredAtMillis >= 0)) &&
+             (!('lastTriggeredSymbol' in data) || (data.lastTriggeredSymbol is string && data.lastTriggeredSymbol.size() <= 24)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTradeJournal(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             (!('signalId' in data) || (data.signalId is string && data.signalId.size() <= 128)) &&
+             data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 24 &&
+             data.category in ['FOREX', 'CRYPTO', 'STOCK'] &&
+             data.direction in ['BUY', 'SELL'] &&
+             data.timeframe is string && data.timeframe.size() >= 2 && data.timeframe.size() <= 16 &&
+             data.entryPrice is number && data.entryPrice > 0 &&
+             (!('exitPrice' in data) || (data.exitPrice is number && data.exitPrice > 0)) &&
+             data.stopLoss is number && data.stopLoss > 0 &&
+             data.takeProfit is number && data.takeProfit > 0 &&
+             data.outcome in ['OPEN', 'WIN', 'LOSS', 'BREAKEVEN'] &&
+             data.realizedPnlPct is number &&
+             data.achievedR is number &&
+             data.mfePct is number &&
+             data.maePct is number &&
+             data.disciplineScore is int && data.disciplineScore >= 0 && data.disciplineScore <= 100 &&
+             data.emotionState in ['CALM', 'CONFIDENT', 'DISCIPLINED', 'FOMO', 'REVENGE', 'ANXIOUS', 'GREEDY', 'HESITANT'] &&
+             data.psychologyTags is list && data.psychologyTags.size() <= 10 &&
+             (data.psychologyTags.size() == 0 || data.psychologyTags[0] is string) &&
+             data.notes is string && data.notes.size() <= 1500 &&
+             (!('screenshotBase64' in data) || (data.screenshotBase64 is string && data.screenshotBase64.size() <= 350000)) &&
+             data.screenshotSource in ['NONE', 'AUTO_CHART', 'PHOTO_PICKER'] &&
+             data.aiPostTradeCritique is string && data.aiPostTradeCritique.size() <= 2500 &&
+             data.aiSetupGrade in ['PENDING', 'A+', 'A', 'B', 'C', 'D'] &&
+             data.autoCaptured is bool &&
+             data.executedAtMillis is int && data.executedAtMillis > 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+  }
+}

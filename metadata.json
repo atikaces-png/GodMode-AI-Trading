@@ -1,0 +1,6 @@
+{
+  "name": "GODMODE AI",
+  "description": "AI-powered multi-market trading signal and analytics terminal for Forex, Crypto, and Stocks with 30-minute scanning, automated outcome tracking, backtesting, and risk management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
